@@ -1,0 +1,10 @@
+[package]
+name = "pioneer-standin"
+description = "STAND-IN, not a real service: listens on a part's port and serves an empty settings list, so the menu can be tested before core's and memory's releases"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+toml = "1.2.1"
+serde_json = "1.0.154"

@@ -1,0 +1,39 @@
+# The model service suggestions the installer supplies for Pioneer 0.1.0, for the store's settings list
+# (the Datalake Service's settings list, `[models.suggestions]`, in its own format). The Datalake Service keeps
+# that file; this is what the installer offers for it. One table per task type of the release's roles
+# file; a task type with no table has no suggestion and reports "not connected" until the person chooses one.
+#
+# The rules: a service is suggested only where anyone can reach it; every suggestion is
+# marked billed or not, and a billed one stays "not connected" until the person turns it on once in Settings ›
+# Model services, so nothing billed runs unasked; a task with nothing set is loud about it. Model-agnostic: the
+# model named is today's example value in a setting, not part of any step.
+#
+# url is the address the call is sent to, whole (the memory tools post to it as it is: chat completions here).
+# key_env is "" (a local Ollama needs no key) or a name of the form MODEL_KEY_<TASK>.
+
+# The writers: the suggestion is a local Ollama, which routes this model to Ollama's cloud (billed).
+[models.suggestions.narrator]
+protocol = "chat"
+url = "http://127.0.0.1:11434/v1/chat/completions"
+model = "deepseek-v4.1-flash:cloud"
+key_env = ""
+billed = true
+
+[models.suggestions.summarizer]
+protocol = "chat"
+url = "http://127.0.0.1:11434/v1/chat/completions"
+model = "deepseek-v4.1-flash:cloud"
+key_env = ""
+billed = true
+
+[models.suggestions.titler]
+protocol = "chat"
+url = "http://127.0.0.1:11434/v1/chat/completions"
+model = "deepseek-v4.1-flash:cloud"
+key_env = ""
+billed = true
+
+# embedder: none. There is no service everyone can reach, so a suggestion would point at nothing. "Not connected"
+# until the person chooses one (or installs the memory's local-models add-on).
+#
+# node_miner: none, for the same reason. "Not connected"; reading jobs wait until it is set.

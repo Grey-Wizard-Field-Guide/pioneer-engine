@@ -1,0 +1,42 @@
+# ~/.pioneer/config — the bootstrap file: what each service must know before it starts.
+# Install writes it (owner-only, 0600); the `pioneer` menu changes it. Edit by hand only with every service
+# stopped. This example is a machine running all three services, with the defaults.
+
+format = 1
+# Where the services keep their data: one folder per service inside it.
+data = "~/.pioneer/data"
+
+[gateway]
+# The Gateway Service runs on this machine.
+here = true
+# Its port. The Editor is at http://127.0.0.1:<port>.
+port = 8700
+# false: listens on 127.0.0.1 only. true: reachable from your other machines (Settings › Services).
+reachable = false
+# The mailbox folder the Gateway Service watches and delivers into chats. Unset: <data>/mailbox.
+# mailbox = "~/.pioneer/data/mailbox"
+# The ports your projects' services take theirs from, first-last. Unset: 8720-8899. Keep Pioneer's own ports
+# (here and below) outside it.
+# service_ports = "8720-8899"
+
+[datalake]
+here = true
+port = 8701
+reachable = false
+# On a machine without the Datalake Service, `here = false` and its address instead:
+# address = "http://machine-a:8701"
+# Written by Install: your bucket in SeaweedFS (pioneer-<your login name>) and the namespace inside it.
+# bucket = "pioneer-you"
+# namespace = "lance"
+
+[memory_builder]
+here = true
+# Its health port.
+port = 8702
+reachable = false
+
+[seaweedfs]
+# The Datalake Service's storage. SeaweedFS always listens on 127.0.0.1 only.
+s3_port = 8703
+catalog_port = 8704
+admin_port = 8705

@@ -1,0 +1,12 @@
+# Parts whose own metadata names no licence, or no repository: what their project states, checked by hand, and
+# where. The audit uses these only when the metadata is empty; a stated licence or repository always wins.
+
+[[override]]
+name = "tiktoken"
+licence = "MIT"
+why = "its repository's LICENSE is MIT (https://github.com/openai/tiktoken/blob/main/LICENSE), checked 16 Dec 2026"
+
+[[override]]
+name = "lance-namespace-reqwest-client"
+source = "https://github.com/lance-format/lance-namespace"
+why = "its metadata names no repository; the crate is generated in lance-format/lance-namespace (rust/lance-namespace-reqwest-client), whose LICENSE is Apache-2.0, checked 20 Dec 2026"
