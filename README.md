@@ -2,6 +2,8 @@
 
 Run your AI coding agents side by side in one browser workspace, let them hand work to each other, and keep persistent local memory on your own Linux machine. Everything installs inside your home folder (`~/.pioneer`) and runs locally under your own user account, with no Pioneer cloud account.
 
+![The Pioneer Engine workspace: a chat with a coding agent beside the project's files and a formatted README](https://pioneer-engine.com/manual/images/04-split.png)
+
 [Website](https://pioneer-engine.com) · [Manual](https://pioneer-engine.com/manual/) · [Latest Release](https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest)
 
 ## Quick Install (Linux)
