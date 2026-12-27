@@ -1,4 +1,4 @@
-# The model service suggestions the installer supplies for Pioneer 0.1.0, for the store's settings list
+# The model service suggestions the installer supplies, for the store's settings list
 # (the Datalake Service's settings list, `[models.suggestions]`, in its own format). The Datalake Service keeps
 # that file; this is what the installer offers for it. One table per task type of the release's roles
 # file; a task type with no table has no suggestion and reports "not connected" until the person chooses one.

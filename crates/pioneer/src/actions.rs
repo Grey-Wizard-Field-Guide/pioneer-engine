@@ -249,6 +249,8 @@ pub fn install(
     req: &InstallRequest,
     progress: &mut dyn FnMut(&str),
 ) -> anyhow::Result<Report> {
+    // Never under a backup or a restore: this stops the storage they are using.
+    let _held = crate::backup::hold(home, &Config::load(home)?)?;
     let (list, list_text) = installed_list(home)?;
     let mut report = Report::default();
     let machine = Machine::this();
@@ -256,7 +258,7 @@ pub fn install(
     // 1. This machine.
     if machine.os != "linux" {
         report.steps.push(Step::bad("Checked this machine", machine.describe()));
-        report.failed = Some("Pioneer 0.1.0 runs on Linux only.".into());
+        report.failed = Some("Pioneer runs on Linux only.".into());
         return Ok(report);
     }
     if let Err(e) = system::user_manager_ok() {
@@ -556,6 +558,8 @@ fn open_in_browser(address: &str) -> bool {
 
 /// Removes one part: stops it, deletes its programs and service files; its data stays unless asked.
 pub fn remove(home: &Home, part: Part, delete_data: bool) -> anyhow::Result<Report> {
+    // Never under a backup or a restore: this stops the storage they are using.
+    let _held = if part == Part::Datalake { crate::backup::hold(home, &Config::load(home)?)? } else { None };
     let mut report = Report::default();
     let mut config = Config::load(home)?;
     // The projects' services the Gateway Service started go first, while it still runs: stopped, and those
@@ -618,6 +622,7 @@ pub fn remove(home: &Home, part: Part, delete_data: bool) -> anyhow::Result<Repo
         if n > 0 {
             report.steps.push(Step::ok("Removed the agents' adapters", format!("{n} kept by npx in ~/.npm/_npx")));
         }
+        remove_gateway_cache(&config.data_dir(home, "cache"));
     }
     let mut data_folders = vec![part.data_folder()];
     if part == Part::Datalake {
@@ -639,6 +644,18 @@ pub fn remove(home: &Home, part: Part, delete_data: bool) -> anyhow::Result<Repo
         if delete_data { "its data is deleted" } else { "its data is kept" },
     ));
     Ok(report)
+}
+
+/// Removes what the Gateway Service keeps in `<data>/cache`: the agents' build files (`s`) and its build helpers
+/// (`shims`), which it makes again when it starts. Anything else there stays, and so does a `cache` that is a link.
+fn remove_gateway_cache(cache: &std::path::Path) {
+    if !std::fs::symlink_metadata(cache).is_ok_and(|m| m.is_dir()) {
+        return;
+    }
+    for f in ["s", "shims"] {
+        let _ = std::fs::remove_dir_all(cache.join(f));
+    }
+    let _ = std::fs::remove_dir(cache);
 }
 
 /// The packages the Gateway Service runs with `npx -y`: the agents' ACP adapters.
@@ -668,6 +685,8 @@ fn remove_adapter_downloads(home: &Home) -> usize {
 pub fn remove_everything(home: &Home, delete_data: bool, remove_root: bool) -> anyhow::Result<Report> {
     let mut report = Report::default();
     let config = Config::load(home)?;
+    // Asked before the first part goes; removing the Memory store takes the lock itself.
+    drop(crate::backup::hold(home, &config)?);
     for p in ALL {
         if p.here(&config) {
             report.steps.extend(remove(home, p, delete_data)?.steps);
@@ -780,6 +799,34 @@ pub fn service_action(part: Part, verb: &str) -> anyhow::Result<()> {
     system::systemctl(&args).map(|_| ())
 }
 
+/// Whether SeaweedFS's service file was written before its storage settings were: too few volumes for the memory's
+/// files, and usage statistics sent to its makers.
+fn storage_file_is_old(home: &Home) -> bool {
+    std::fs::read_to_string(home.units().join("pioneer-seaweedfs.service"))
+        .is_ok_and(|t| !t.contains(system::SEAWEEDFS_VOLUMES) || !t.contains(system::SEAWEEDFS_NO_REPORTS))
+}
+
+/// An earlier menu wrote SeaweedFS's service file without its storage settings, and an update writes that file with
+/// the menu it started from. So the menu brings it up to date when it opens, and restarts the memory if it runs.
+/// Left for the next time while a backup or a restore is using the storage.
+pub fn repair_storage(home: &Home, progress: &mut dyn FnMut(&str)) -> anyhow::Result<()> {
+    if !storage_file_is_old(home) {
+        return Ok(());
+    }
+    let config = Config::load(home)?;
+    if !config.datalake.here {
+        return Ok(());
+    }
+    let Ok(_held) = crate::backup::hold(home, &config) else { return Ok(()) };
+    progress("Updating your memory's storage settings. The memory restarts once");
+    system::write_units(home, &config, &installed_list(home)?.0, Part::Datalake)?;
+    system::systemctl(&["daemon-reload"])?;
+    // One job for them all, and only for those that run: systemd finishes it even if this program is closed.
+    let mut args = vec!["try-restart"];
+    args.extend(Part::Datalake.units());
+    system::systemctl(&args).map(|_| ())
+}
+
 /// The newest version list, from the address the installed one names.
 pub fn latest_list(home: &Home) -> anyhow::Result<(VersionList, String)> {
     let (installed, _) = installed_list(home)?;
@@ -792,6 +839,8 @@ pub fn latest_list(home: &Home) -> anyhow::Result<(VersionList, String)> {
 /// Update everything on this machine to the newest list's tested set. The settings and programs are
 /// saved first; if anything does not start, the previous versions and settings are put back.
 pub fn update(home: &Home, progress: &mut dyn FnMut(&str)) -> anyhow::Result<Report> {
+    // Never under a backup or a restore: this stops the storage they are using.
+    let _held = crate::backup::hold(home, &Config::load(home)?)?;
     let mut report = Report::default();
     let (old_list, old_text) = installed_list(home)?;
     let (new_list, new_text) = latest_list(home)?;
@@ -957,14 +1006,27 @@ pub fn write_seaweedfs_identity(home: &Home, path: &Path) -> anyhow::Result<()> 
     let mut text = system::seaweedfs_identity(&config.datalake.bucket, &config.datalake.assets_bucket(), &keys);
     // While Install makes the person's bucket, and only then: its one-time setup identity (see make_bucket).
     if let Ok(setup) = std::fs::read_to_string(setup_key_file(home, &config)) {
-        if let Some((a, s)) = setup.trim().split_once(':') {
+        let mut lines = setup.lines();
+        let (key, bucket) = (lines.next().unwrap_or(""), lines.next().unwrap_or(&config.datalake.bucket));
+        if let Some((a, s)) = key.split_once(':') {
             let mut doc: serde_json::Value = serde_json::from_str(&text)?;
             doc["identities"].as_array_mut().expect("identities").push(serde_json::json!({
                 "name": "pioneer-setup",
                 "credentials": [{ "accessKey": a, "secretKey": s }],
                 "actions": ["Admin"],
-                "account": system::seaweedfs_account(&config.datalake.bucket)
+                "account": system::seaweedfs_account(bucket)
             }));
+            text = doc.to_string();
+        }
+    }
+    // While a backup is loaded beside the memory in use, and only then: a one-time key for the new buckets alone.
+    if let Ok(restore) = std::fs::read_to_string(restore_key_file(home, &config)) {
+        let lines: Vec<&str> = restore.lines().collect();
+        if let ([_, bucket, assets], Some((a, s))) = (&lines[..], lines.first().and_then(|k| k.split_once(':'))) {
+            let one: serde_json::Value =
+                serde_json::from_str(&system::seaweedfs_identity(bucket, assets, &[("restore", a.to_string(), s.to_string())]))?;
+            let mut doc: serde_json::Value = serde_json::from_str(&text)?;
+            doc["identities"].as_array_mut().expect("identities").push(one["identities"][0].clone());
             text = doc.to_string();
         }
     }
@@ -975,6 +1037,34 @@ pub fn write_seaweedfs_identity(home: &Home, path: &Path) -> anyhow::Result<()> 
 /// makes the bucket.
 fn setup_key_file(home: &Home, c: &Config) -> std::path::PathBuf {
     c.data_dir(home, "seaweedfs").join("setup.key")
+}
+
+/// The one-time restore key's file, beside it: the key, the new bucket and its files' bucket, a line each. Present
+/// only while `pioneer restore` loads a backup.
+pub(crate) fn restore_key_file(home: &Home, c: &Config) -> std::path::PathBuf {
+    c.data_dir(home, "seaweedfs").join("restore.key")
+}
+
+/// Waits until SeaweedFS's catalog lists the tables of the config's bucket for this key.
+pub(crate) fn wait_catalog(c: &Config, key: &str, wait: Duration) -> anyhow::Result<()> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(10)))
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let ns = if c.datalake.namespace.is_empty() { crate::config::NAMESPACE } else { &c.datalake.namespace };
+    let url = format!("http://127.0.0.1:{}/v1/namespace/{}${ns}/table/list", c.seaweedfs.catalog_port, c.datalake.bucket);
+    let until = Instant::now() + wait;
+    loop {
+        let status = agent.get(&url).header("x-api-key", key).call().map(|r| r.status().as_u16()).unwrap_or(0);
+        if status == 200 {
+            return Ok(());
+        }
+        if Instant::now() > until {
+            bail!("SeaweedFS does not answer for {} ({status})", c.datalake.bucket);
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
 }
 
 /// The result line for making the memory's storage (its two buckets), on Install and on Update.
@@ -991,11 +1081,14 @@ fn buckets_step(home: &Home, c: &Config) -> Step {
 /// starts once with a setup identity whose keys exist for this step only, the buckets and namespace are made
 /// with it ("already there" is done, so Update runs it too), the key is deleted and SeaweedFS starts again
 /// without it. The setup identity's account owns both buckets. Stops SeaweedFS's units on the way out; the
-/// caller starts the part.
-fn make_bucket(home: &Home, c: &Config) -> anyhow::Result<()> {
+/// caller starts the part. The buckets are the given config's, which `pioneer restore` has not saved yet: the key's
+/// file names the account they belong to.
+pub(crate) fn make_bucket(home: &Home, c: &Config) -> anyhow::Result<()> {
+    // A restore that was killed left its key: it goes before SeaweedFS starts again.
+    let _ = std::fs::remove_file(restore_key_file(home, c));
     let file = setup_key_file(home, c);
     let key = format!("{}:{}", random_token(20)?, random_token(20)?);
-    crate::config::write_private(&file, key.as_bytes())?;
+    crate::config::write_private(&file, format!("{key}\n{}\n", c.datalake.bucket).as_bytes())?;
     let result = (|| -> anyhow::Result<()> {
         system::systemctl(&["restart", "pioneer-seaweedfs.service"])?;
         let catalog = c.seaweedfs.catalog_port;
@@ -1040,6 +1133,46 @@ fn make_bucket(home: &Home, c: &Config) -> anyhow::Result<()> {
 mod tests {
 
     #[test]
+    fn the_gateways_cache_goes_and_nothing_else_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("cache");
+        let make = |root: &std::path::Path| {
+            for f in ["s/1-aabbccdd", "shims"] {
+                std::fs::create_dir_all(root.join(f)).unwrap();
+            }
+        };
+        make(&cache);
+        remove_gateway_cache(&cache);
+        assert!(!cache.exists(), "empty afterwards, so it goes too");
+
+        make(&cache);
+        std::fs::write(cache.join("mine"), "x").unwrap();
+        remove_gateway_cache(&cache);
+        assert!(cache.join("mine").exists() && !cache.join("s").exists() && !cache.join("shims").exists());
+
+        let elsewhere = dir.path().join("elsewhere");
+        make(&elsewhere);
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&elsewhere, &link).unwrap();
+        remove_gateway_cache(&link);
+        assert!(elsewhere.join("s").exists(), "a linked folder is not followed");
+    }
+
+    #[test]
+    fn a_service_file_without_the_storage_settings_is_old() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = super::Home::at(dir.path());
+        let file = home.units().join("pioneer-seaweedfs.service");
+        assert!(!super::storage_file_is_old(&home), "no memory here: nothing to repair");
+        std::fs::create_dir_all(home.units()).unwrap();
+        let (volumes, quiet) = (crate::system::SEAWEEDFS_VOLUMES, crate::system::SEAWEEDFS_NO_REPORTS);
+        for (flags, old) in [(String::new(), true), (volumes.into(), true), (format!("{volumes} {quiet}"), false)] {
+            std::fs::write(&file, format!("[Service]\nExecStart=weed server -dir=x {flags} -s3\n")).unwrap();
+            assert_eq!(super::storage_file_is_old(&home), old, "{flags}");
+        }
+    }
+
+    #[test]
     fn seaweedfs_identity_file_reads_its_keys_from_the_secrets_file() {
         let dir = tempfile::tempdir().unwrap();
         let home = Home::at(dir.path());
@@ -1062,6 +1195,33 @@ mod tests {
             assert_eq!(ids[i]["credentials"][0]["accessKey"], format!("a-{name}"));
             assert_eq!(ids[i]["credentials"][0]["secretKey"], format!("s-{name}"));
         }
+    }
+
+    #[test]
+    fn a_restore_key_reaches_only_the_new_storage() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::at(dir.path());
+        let mut c = Config::default();
+        c.datalake.bucket = "pioneer-person".into();
+        c.save(&home).unwrap();
+        let mut s = Secrets::default();
+        s.set("S3_DATALAKE_ACCESS_KEY", "a").unwrap();
+        s.set("S3_DATALAKE_SECRET_KEY", "s").unwrap();
+        s.save(&home).unwrap();
+        crate::config::write_private(&restore_key_file(&home, &c), b"ra:rs\nnew\nnew-assets\n").unwrap();
+        crate::config::write_private(&setup_key_file(&home, &c), b"xa:xs\nnew\n").unwrap();
+        let out = dir.path().join("s3.json");
+        write_seaweedfs_identity(&home, &out).unwrap();
+        let j: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        let by = |name: &str| j["identities"].as_array().unwrap().iter().find(|i| i["name"] == name).unwrap().clone();
+        let (own, setup, restore) = (by("pioneer-datalake"), by("pioneer-setup"), by("pioneer-restore"));
+        assert_eq!(own["account"]["id"], "pioneer-person");
+        assert_eq!((&setup["account"]["id"], &restore["account"]["id"]), (&"new".into(), &"new".into()));
+        assert_eq!(restore["credentials"][0]["secretKey"], "rs");
+        for a in restore["actions"].as_array().unwrap() {
+            assert!(a.as_str().unwrap().ends_with(":new") || a.as_str().unwrap().ends_with(":new-assets"), "{a}");
+        }
+        assert!(!own["actions"].to_string().contains("new"));
     }
 
     #[test]
@@ -1089,6 +1249,11 @@ mod tests {
         let address = editor_address(&home).unwrap();
         assert!(answers(&address));
         drop(listener);
+        // A program another test starts at this moment holds the listener too, until it is running.
+        let until = Instant::now() + Duration::from_secs(5);
+        while answers(&address) && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         assert!(!answers(&address));
         assert_eq!(open_editor(&home, Duration::ZERO)[0], format!("The Editor isn't answering at {address}."));
     }

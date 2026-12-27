@@ -39,6 +39,12 @@ pub const MODELS_LIMITS: &str = "Nice=10\nCPUWeight=35\nIOSchedulingClass=best-e
 /// The worker's upkeep runs only when the disk is otherwise idle.
 pub const WORKER_LIMITS: &str = "Nice=19\nCPUQuota=200%\nCPUWeight=20\nIOSchedulingClass=idle\n\
                                  MemoryHigh=2G\nMemoryMax=4G\nMemorySwapMax=0\n";
+/// SeaweedFS keeps each bucket in volumes of its own, seven at once for a new bucket, and by default allows eight in
+/// all: the memory's tables take them, and its files or a restored memory beside it then have nowhere to go. So many
+/// small volumes instead; a volume takes only the space of what is in it.
+pub const SEAWEEDFS_VOLUMES: &str = "-master.volumeSizeLimitMB=1024 -volume.max=800";
+/// SeaweedFS sends anonymous usage statistics to its makers unless told not to.
+pub const SEAWEEDFS_NO_REPORTS: &str = "-master.telemetry=false";
 /// The Datalake Service's, in its drop-in (a shipped service file is left as it is).
 pub const DATALAKE_LIMITS: &str = "Nice=10\nCPUWeight=40\nIOSchedulingClass=best-effort\nIOSchedulingPriority=6\n\
                                    MemoryHigh=2G\nMemoryMax=4G\n";
@@ -103,7 +109,7 @@ pub fn unit_text(home: &Home, c: &Config, list: &VersionList, unit: &str) -> any
              [Unit]\nDescription=Pioneer: SeaweedFS, for the Datalake Service\n\n\
              [Service]\nType=exec\n{plain}{SEAWEEDFS_LIMITS}\
              ExecStartPre=%h/.pioneer/bin/pioneer --seaweedfs-identity {sw_data}/s3.json\n\
-             ExecStart={}/weed server -ip=127.0.0.1 -ip.bind=127.0.0.1 -dir={sw_data} -s3 -s3.port={} -s3.port.lance={} -s3.config={sw_data}/s3.json\n{install}",
+             ExecStart={}/weed server -ip=127.0.0.1 -ip.bind=127.0.0.1 -dir={sw_data} {SEAWEEDFS_VOLUMES} {SEAWEEDFS_NO_REPORTS} -s3 -s3.port={} -s3.port.lance={} -s3.config={sw_data}/s3.json\n{install}",
             bin("seaweedfs"),
             s.s3_port,
             s.catalog_port,
@@ -161,7 +167,8 @@ pub fn seaweedfs_identity(bucket: &str, assets_bucket: &str, keys: &[(&str, Stri
         .iter()
         .map(|(name, access, secret)| {
             let mut buckets = vec![bucket];
-            if *name == "datalake" {
+            // A restore loads the files too, under a key of its own.
+            if ["datalake", "restore"].contains(name) {
                 buckets.push(assets_bucket);
             }
             let actions: Vec<String> = buckets
@@ -196,10 +203,13 @@ pub const DATALAKE_READY_DROPIN: &str = "pioneer-datalake.service.d/pioneer-stor
 /// After a reboot SeaweedFS can take a while to answer; started too early the Datalake Service runs on without its
 /// storage. So its start first waits for SeaweedFS's S3 port (up to 120 s; then the start fails and is tried again
 /// in 5 s). The start's own time limit covers that wait.
-fn datalake_ready_dropin(s3_port: u16) -> String {
+fn datalake_ready_dropin(home: &Home, c: &Config) -> String {
+    // The service refuses a backup folder inside SeaweedFS's own data; only the menu knows where that is.
+    let data = quote(&format!("PIONEER_SEAWEEDFS_DATA_DIR={}", h(home, &c.data_dir(home, "seaweedfs"))));
     format!(
-        "# Written by the Pioneer menu: the Datalake Service starts once SeaweedFS answers.\n\
-         [Service]\nTimeoutStartSec=150\nExecStartPre=%h/.pioneer/bin/pioneer --wait-for-storage {s3_port}\n"
+        "# Written by the Pioneer menu: the Datalake Service starts once SeaweedFS answers, and knows where its data is.\n\
+         [Service]\nTimeoutStartSec=150\nExecStartPre=%h/.pioneer/bin/pioneer --wait-for-storage {}\nEnvironment={data}\n",
+        c.seaweedfs.s3_port
     )
 }
 
@@ -223,7 +233,7 @@ pub fn write_units(home: &Home, c: &Config, list: &VersionList, part: Part) -> a
         let limits = home.units().join(DATALAKE_LIMITS_DROPIN);
         std::fs::create_dir_all(limits.parent().expect("a folder"))?;
         std::fs::write(limits, datalake_limits_dropin())?;
-        std::fs::write(home.units().join(DATALAKE_READY_DROPIN), datalake_ready_dropin(c.seaweedfs.s3_port))?;
+        std::fs::write(home.units().join(DATALAKE_READY_DROPIN), datalake_ready_dropin(home, c))?;
         let order = home.units().join(DATALAKE_DROPIN);
         if list.parts.get("datalake").is_some_and(|p| !p.unit.is_empty()) {
             std::fs::write(order, datalake_dropin())?;
@@ -247,9 +257,14 @@ pub fn remove_units(home: &Home, part: Part) {
     }
 }
 
-/// `systemctl --user …`; the error carries systemctl's own words.
+/// `systemctl --user …`; the error carries systemctl's own words. In a process group of its own: Ctrl+C in the
+/// terminal must not cut a stop or a start short.
 pub fn systemctl(args: &[&str]) -> anyhow::Result<String> {
-    let out = Command::new("systemctl")
+    // The service manager belongs to whoever runs the tests: a test that stops or starts a unit would do it to theirs.
+    if cfg!(test) {
+        bail!("systemctl --user {}: not run by the tests", args.join(" "));
+    }
+    let out = std::os::unix::process::CommandExt::process_group(&mut Command::new("systemctl"), 0)
         .arg("--user")
         .args(args)
         .output()
@@ -291,6 +306,14 @@ fn unit_names(out: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod project_service_tests {
+    #[test]
+    fn tests_never_reach_the_service_manager() {
+        let e = super::systemctl(&["show-environment"]).unwrap_err().to_string();
+        assert!(e.contains("not run by the tests"), "{e}");
+        let e = super::set_lingering(!super::lingering()).unwrap_err().to_string();
+        assert!(e.contains("not run by the tests"), "{e}");
+    }
+
     #[test]
     fn reads_unit_names_from_both_listings() {
         let units = "pioneer-svc-8700-ab12cd34ef56-docs.service loaded active running docs\n\
@@ -431,6 +454,9 @@ pub fn lingering() -> bool {
 /// themselves; elsewhere it takes an administrator, so the menu asks through sudo (Linux asks for the
 /// password on a terminal; without one, sudo is asked not to prompt).
 pub fn set_lingering(on: bool) -> anyhow::Result<()> {
+    if cfg!(test) {
+        bail!("loginctl: not run by the tests");
+    }
     // Named explicitly: with no login session (an ssh command, a container), loginctl cannot tell who asks.
     let user = std::env::var("USER").ok().filter(|u| !u.is_empty()).or_else(|| {
         Command::new("id").arg("-un").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
@@ -507,6 +533,7 @@ sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
         let sw = unit_text(&home, &c, &list(), "pioneer-seaweedfs.service").unwrap();
         assert!(sw.contains("-ip.bind=127.0.0.1"));
         assert!(sw.contains("-s3.port=8703 -s3.port.lance=8704"));
+        assert!(sw.contains("-volume.max=800 -master.telemetry=false -s3 "), "room for the files' bucket and a restored memory beside the tables");
         assert!(sw.contains("%h/.pioneer/data/seaweedfs/s3.json"));
         let w = unit_text(&home, &c, &list(), "pioneer-seaweedfs-worker.service").unwrap();
         assert!(w.contains("WEED_ADMIN=127.0.0.1:8705\n"));
@@ -680,6 +707,10 @@ root = "datalake"
         let ready = std::fs::read_to_string(home.units().join(DATALAKE_READY_DROPIN)).unwrap();
         assert!(ready.contains(&format!("ExecStartPre=%h/.pioneer/bin/pioneer --wait-for-storage {}\n", c.seaweedfs.s3_port)));
         assert!(ready.contains("TimeoutStartSec=150\n"));
+        assert!(ready.contains("\nEnvironment=PIONEER_SEAWEEDFS_DATA_DIR=%h/.pioneer/data/seaweedfs\n"));
+        let moved = Config { data: "/big disk/pioneer".into(), ..Config::default() };
+        assert!(datalake_ready_dropin(&home, &moved)
+            .contains("\nEnvironment=\"PIONEER_SEAWEEDFS_DATA_DIR=/big disk/pioneer/seaweedfs\"\n"));
         remove_units(&home, Part::Datalake);
         assert!(!home.units().join("pioneer-datalake.service.d").exists());
     }

@@ -9,6 +9,7 @@
 pub const PUBLIC_NAME: &str = "Pioneer Engine";
 
 mod actions;
+mod backup;
 mod client;
 mod config;
 mod dictation;
@@ -29,6 +30,10 @@ const USAGE: &str = "pioneer — the Pioneer menu
 
   pioneer                 open the menu
   pioneer open            open the Editor in your browser
+  pioneer backup [<folder>]        back up your memory, to that folder or the one chosen in Settings
+  pioneer backup --new <folder>    set up a new backup folder, then back up to it
+  pioneer verify <backup> [--deep]    check that a backup is whole
+  pioneer restore <backup> [--yes]    bring a backup back; the memory you have now is kept beside it
 
 For tests only:
   pioneer --yes install all|gateway|datalake|memory-builder [--datalake-address A] [--no-linger]
@@ -58,7 +63,14 @@ fn real_main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let home = Home::from_env()?;
     match args.first().map(String::as_str) {
-        None => tui::run(home),
+        None => {
+            // A repair that fails does not keep the menu shut: Settings › Services shows what runs.
+            if let Err(e) = actions::repair_storage(&home, &mut |t| println!("{t}…")) {
+                eprintln!("Your memory's storage settings could not be updated: {e:#}");
+                std::thread::sleep(std::time::Duration::from_secs(4));
+            }
+            tui::run(home)
+        }
         Some("--version") => {
             println!("pioneer {}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -87,6 +99,7 @@ fn real_main() -> anyhow::Result<()> {
             }
             Ok(())
         }
+        Some(w @ ("backup" | "verify" | "restore")) => backups(&home, w, &args[1..]),
         Some("--yes") => yes(&home, &args[1..]),
         Some("--render") => render(home, &args[1..]),
         Some(other) => bail!("unknown argument {other}\n\n{USAGE}"),
@@ -122,6 +135,48 @@ fn print_report(title: &str, r: &actions::Report) -> anyhow::Result<()> {
         println!("{f}");
     }
     if r.all_ok() { Ok(()) } else { bail!("{title} did not finish") }
+}
+
+/// The Memory's backups. One folder or backup at most; an option this does not know is refused, not ignored.
+fn backups(home: &Home, what: &str, args: &[String]) -> anyhow::Result<()> {
+    use std::io::{IsTerminal, Write};
+    let option = match what {
+        "backup" => "--new",
+        "verify" => "--deep",
+        _ => "--yes",
+    };
+    let (options, paths): (Vec<&String>, Vec<&String>) = args.iter().partition(|a| a.starts_with("--"));
+    if options.iter().any(|o| *o != option) || paths.len() > 1 {
+        bail!("{USAGE}");
+    }
+    let (on, path) = (!options.is_empty(), paths.first().map(|p| p.as_str()));
+    // A closed terminal must not end a restore half way: a line that cannot be shown is dropped.
+    let mut progress = |m: &str| drop(writeln!(std::io::stderr(), "  {m}…"));
+    if what == "backup" {
+        if on && path.is_none() {
+            bail!("name the new backup folder: pioneer backup --new <folder>");
+        }
+        return print_report("Backup", &backup::backup(home, path, on, &mut progress)?);
+    }
+    let path = path.with_context(|| format!("name the backup: pioneer {what} <backup folder>/<backup>"))?;
+    if what == "verify" {
+        return print_report("Verify", &backup::verify(home, path, on, &mut progress)?);
+    }
+    println!("{}", backup::restore_question(home, path)?);
+    if !on {
+        if !std::io::stdin().is_terminal() {
+            bail!("nobody to ask; add --yes to go ahead");
+        }
+        print!("Restore it? Type yes: ");
+        std::io::stdout().flush()?;
+        let mut answer = String::new();
+        std::io::stdin().read_line(&mut answer)?;
+        if !answer.trim().eq_ignore_ascii_case("yes") {
+            println!("Nothing was changed.");
+            return Ok(());
+        }
+    }
+    print_report("Restore", &backup::restore(home, path, &mut progress)?)
 }
 
 fn yes(home: &Home, args: &[String]) -> anyhow::Result<()> {
@@ -162,7 +217,7 @@ fn yes(home: &Home, args: &[String]) -> anyhow::Result<()> {
                     "anything on that network can reach it"
                 };
                 println!(
-                    "Turned on, {} listens on this machine's network. Pioneer 0.1.0 has no login: {risk}. Turn it on \
+                    "Turned on, {} listens on this machine's network. Pioneer has no login: {risk}. Turn it on \
                      only on a private network you trust, such as your personal Tailscale tailnet.",
                     part.service_name()
                 );

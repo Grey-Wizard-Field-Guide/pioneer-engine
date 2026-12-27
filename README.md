@@ -14,9 +14,9 @@ curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/la
 
 This downloads the `pioneer` setup menu, verifies the download, installs it to `~/.pioneer/bin/pioneer`, and opens the menu. Choose **Install** and follow the prompts (full guide at [pioneer-engine.com/manual](https://pioneer-engine.com/manual/)).
 
-> **Early release (`0.1.0`):** Pioneer Engine is very early software, and we expect plenty of things to be in flux and change as it grows. As we update it, we will do our best to provide migration paths forward for the memory you are building.
+> **Early release (`0.1.1`):** Pioneer Engine is very early software, and we expect plenty of things to be in flux and change as it grows. As we update it, we will do our best to provide migration paths forward for the memory you are building.
 >
-> **Requirements:** Linux on **Ubuntu 24.04, Debian 13, Fedora 40, or newer** for the Editor (Ubuntu 20.04, Debian 11, or newer for a memory-only machine). macOS and Windows are not supported in `0.1.0`.
+> **Requirements:** Linux on **Ubuntu 24.04, Debian 13, Fedora 40, or newer** for the Editor (Ubuntu 20.04, Debian 11, or newer for a memory-only machine). macOS and Windows are not supported.
 >
 > **Hardware (optional local models):** The Editor and raw chat saving need no GPU. For local summaries and search, we suggest a GPU with at least **8 GB of VRAM** (a smaller card is not used; the models then run on the CPU). Without a GPU, you can point memory processing at any OpenAI-compatible endpoint (a server on your network or a cloud provider), or fall back to CPU (works, though summaries and search indexing are heavy and slow).
 
@@ -37,7 +37,7 @@ Install all three parts on one machine (recommended), or put the Editor on your 
 | --- | --- |
 | **Editor** (`127.0.0.1:8700`) | Browser workspace for your coding agents; chats keep running after you close the browser |
 | **Memory store** (`127.0.0.1:8701`) | Saves every chat locally with no model needed and serves searchable memory (includes Pioneer Model Manager) |
-| **Memory builder** (`127.0.0.1:8702`) | Summarizes and indexes saved chats for recall (in `0.1.0`, must run on the same machine as the Memory store) |
+| **Memory builder** (`127.0.0.1:8702`) | Summarizes and indexes saved chats for recall (must run on the same machine as the Memory store) |
 
 Pioneer Engine bundles no AI models and never signs in to agents for you. It connects to the coding agents you already install and pay for:
 
@@ -50,17 +50,29 @@ Pioneer Engine bundles no AI models and never signs in to agents for you. It con
 
 You can also add custom agents as `.toml` files in `~/.pioneer/agents/` (see the [manual](https://pioneer-engine.com/manual/)).
 
-## Security & 0.1.0 Limits
+## Security & Current Limits
 
-- **Local only by default, no login in 0.1.0:** Every service listens on `127.0.0.1` only. Anyone who can use this computer can open your Editor. Each service has an opt-in **Reachable from your other machines** switch (off by default); turning it on lets anyone on that network run agents as your user or read/change your memory. Use it only on a private network you trust (such as Tailscale), never on public Wi-Fi.
+- **Local only by default, no login:** Every service listens on `127.0.0.1` only. Anyone who can use this computer can open your Editor. Each service has an opt-in **Reachable from your other machines** switch (off by default); turning it on lets anyone on that network run agents as your user or read/change your memory. Use it only on a private network you trust (such as Tailscale), never on public Wi-Fi.
 - **Folder protection is opt-in:** Restrict each agent to its own project folder under **Settings > Permissions** (off by default).
-- **Mailboxes, secrets & local storage:** Agent-to-agent mailboxes have no access gate (keep `~/.pioneer/data/mailbox` private to your user). All local Pioneer services share `~/.pioneer/secrets`, internal local storage ports stay on `127.0.0.1` with no login of their own, and the Memory builder must run on the same machine as the Memory store in `0.1.0`.
+- **Mailboxes, secrets & local storage:** Agent-to-agent mailboxes have no access gate (keep `~/.pioneer/data/mailbox` private to your user). All local Pioneer services share `~/.pioneer/secrets`, internal local storage ports stay on `127.0.0.1` with no login of their own, and the Memory builder must run on the same machine as the Memory store.
 
 ## Optional Local Models & Cost Control
 
 Memory saves every chat with no extra model configured. Under **Settings > Model services**, you can turn on free local models via **Pioneer Model Manager** (~3.4 GB for summaries and search; ~660 MB for optional `Ctrl+Space` voice dictation, downloading nothing until you review and accept the licenses) or connect any OpenAI-compatible service. The menu checks required libraries before downloading. Model Manager checks that the GPU works at startup.
 
 **Schedule and cost control:** New chats are processed hourly for summaries and search. Once a night at 3 a.m. local time, cleanup catches up on up to **3 older chats** by default (capped at **500 model calls per job**) so paid APIs do not run away, though separate nightly indexing can embed more conversations and clicking **Run memory now** is not limited to 3.
+
+## Back Up Your Memory
+
+In the Editor, open **Settings > Memory**, choose a backup folder and press **Back up now**, or use a terminal:
+
+```sh
+pioneer backup --new /path/to/folder        # the first time; later: pioneer backup
+pioneer verify /path/to/folder/<backup>     # check that a backup is whole
+pioneer restore /path/to/folder/<backup>    # bring it back
+```
+
+A restore keeps the memory you have now beside the restored one, and puts it back if anything fails. Backups are not encrypted, so keep them private; they leave out your keys.
 
 ## "Wait, what are you selling me?"
 
@@ -86,7 +98,7 @@ Down the road, we are exploring optional services to help people get up and runn
 - **Pinning a release or mirror (`PIONEER_VERSIONS`):** Every download is verified against its pinned SHA-256 in the release manifest (except Claude Code and Codex ACP adapters fetched at pinned versions via `npx`).
 
 ```sh
-curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest/download/install.sh | PIONEER_VERSIONS=https://<mirror>/0.1.0.toml sh
+curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest/download/install.sh | PIONEER_VERSIONS=https://<mirror>/0.1.1.toml sh
 ```
 
 - **Build from source:** Requires Rust via [rustup](https://rustup.rs), a C compiler, and `zstd` for tests (`cargo build --release --locked` and `cargo test --release --locked`). See [`examples/config.example`](examples/config.example), [`examples/secrets.example`](examples/secrets.example), and the [manual](https://pioneer-engine.com/manual/) for full configuration and troubleshooting.
@@ -95,7 +107,7 @@ curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/la
 
 ## Repositories
 
-Pioneer Engine `0.1.0` consists of four Apache-2.0 repositories:
+Pioneer Engine `0.1.1` consists of four Apache-2.0 repositories:
 
 | Repository | Role |
 | --- | --- |
@@ -106,4 +118,4 @@ Pioneer Engine `0.1.0` consists of four Apache-2.0 repositories:
 
 ## License
 
-Apache-2.0 ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE`](NOTICE), [`THIRD-PARTY.md`](THIRD-PARTY.md), and the `notices-0.1.0.tar.zst` archive in each release.
+Apache-2.0 ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE`](NOTICE), [`THIRD-PARTY.md`](THIRD-PARTY.md), and the `notices-0.1.1.tar.zst` archive in each release.

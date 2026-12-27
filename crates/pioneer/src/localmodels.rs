@@ -346,7 +346,8 @@ pub fn turn_back_on(home: &Home) -> anyhow::Result<Report> {
 
 /// Stops them and deletes everything they brought: the files, their service, their key.
 pub fn delete(home: &Home) -> Report {
-    let mut report = turn_off();
+    // Never turned on: there is no service to stop, and systemd calls stopping it a failure.
+    let mut report = if home.units().join(UNIT).exists() { turn_off() } else { Report::default() };
     match run(home, &["remove"]) {
         Ok(_) => report.steps.push(Step::ok("Deleted the downloaded models", "")),
         Err(e) => report.steps.push(Step::bad("Deleting the downloaded models", e.to_string())),
@@ -384,6 +385,19 @@ pub fn forget(home: &Home) {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn deleting_models_that_were_never_turned_on_does_not_report_a_failed_stop() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = Home::at(dir.path());
+        let stop_failed = |r: Report| r.steps.iter().any(|s| s.label == "Stopping the local models");
+        assert!(!stop_failed(delete(&home)));
+
+        // the tests cannot reach a service manager, so stopping one that is there fails here
+        std::fs::create_dir_all(home.units()).unwrap();
+        std::fs::write(home.units().join(UNIT), "[Service]\n").unwrap();
+        assert!(stop_failed(delete(&home)));
+    }
 
     #[test]
     fn the_reason_is_the_model_managers_own_not_systemds_lines_after_it() {

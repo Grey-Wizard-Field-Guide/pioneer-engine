@@ -1326,12 +1326,12 @@ impl App {
                 l.push(blank());
                 let risk = if *part == Part::Gateway {
                     [
-                        "not only on this machine. Pioneer 0.1.0 has no login: anyone on a",
+                        "not only on this machine. Pioneer has no login: anyone on a",
                         "network that can reach this port can run agents and commands as",
                         "your user.",
                     ]
                 } else {
-                    ["not only on this machine. Pioneer 0.1.0 has no login: anything on", "that network can reach it.", ""]
+                    ["not only on this machine. Pioneer has no login: anything on", "that network can reach it.", ""]
                 };
                 l.push(Line::from(s(
                     format!("Turned on, it listens on this machine's network at {}:{},", crate::parts::hostname(), part.port(&c)),
