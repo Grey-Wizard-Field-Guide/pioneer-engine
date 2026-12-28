@@ -1,6 +1,6 @@
 # Pioneer Engine {version}
 
-Run your AI coding agents side by side in one browser workspace, let them hand work to each other, and keep persistent local memory on your own Linux machine. This release adds memory backups, projects that hold every chat, and named agents.
+Run your AI coding agents side by side in one browser workspace, let them hand work to each other, and keep persistent local memory on your own Linux machine. This release adds copying pictures from any chat, a health light that covers your memory, and a new logo.
 
 [Website](https://pioneer-engine.com) · [Manual](https://pioneer-engine.com/manual/) · [Getting started](https://pioneer-engine.com/manual/getting-started.html)
 
@@ -12,31 +12,22 @@ curl -fsSL {release_link}/install.sh | sh
 
 The `pioneer` setup menu opens; choose **Install**. Everything runs locally under your own user account inside `~/.pioneer`, with no Pioneer account required.
 
-## Update from 0.1.0
+## Update from an earlier version
 
-1. Open `pioneer` and choose **Update**. Running agents stop while it updates, so let them finish first.
-2. **Open `pioneer` once more afterwards.** This second start updates your memory's storage settings and restarts the memory once.
+Open `pioneer` and choose **Update**. Running agents stop while it updates, so let them finish first.
 
-The second step matters. In 0.1.0, attachments can fail to save; the new storage settings fix that. They also turn off the anonymous usage statistics that SeaweedFS, the storage we include, sends to its makers by default.
+If you are updating from 0.1.0, **open `pioneer` once more afterwards.** This second start updates your memory's storage settings and restarts the memory once. In 0.1.0, attachments can fail to save; the new storage settings fix that. They also turn off the anonymous usage statistics that SeaweedFS, the storage we include, sends to its makers by default.
 
 ## New in {version}
 
-- **Back up and restore your memory:** Set a backup folder under **Settings > Memory**, back up with one click or once a day, or use `pioneer backup`, `pioneer verify` and `pioneer restore`. A restore keeps the memory you have now, and puts it back if anything fails. Backups are not encrypted. They leave out your keys but hold every saved chat and attachment in full, so keep the backup folder as private as `~/.pioneer/data`. Restore only backups you made yourself.
-- **Every chat belongs to a project:** The first start makes a project called **Default** and moves your unassigned chats into it. Nothing is deleted, and you can move chats to other projects.
-- **Agent Roster & Roll:** Give agents a name, a role and standing instructions, and start a new agent from a conversation you already have. The new Getting started chapter in the manual walks through it.
-
-These three are on for everyone. To turn one off, add its line to `~/.pioneer/config`, then run `systemctl --user restart pioneer-gateway` (running agents stop):
-
-```toml
-[dev_flags]
-memory-backup-ui = false
-project-first-workspaces = false
-roll-agent-preview = false
-```
+- **Copy pictures:** Right-click a picture in a chat or a formatted Markdown page and choose **Copy image**, or use **Copy** in the Code pane and the picture viewer. Then paste it into any other app.
+- **A health light you can trust:** The light in the top bar now covers your memory as well as the Gateway. It turns amber for a warning and red for an error. Click it to see what is wrong. In 0.1.1 it could stay green when the memory had a problem.
+- **Security fix for folder protection:** If you turned on folder protection under **Settings > Permissions**, please update. It is off unless you turned it on.
+- **New logo:** Pioneer Engine has a new mark in the Editor and the manual.
 
 Three prototypes are off until you turn them on under **Settings > Prototypes**. Expect rough edges.
 
-- **Agent build resource limits:** Keeps heavy agent builds from slowing down your desktop, with CPU, memory and swap limits. The memory and swap limits need systemd. The Rust build queue does not cover `cargo` from a standard rustup install (`~/.cargo/bin`). Once it is on, choose Quiet, Balanced or Fast under **Settings > Harnesses**. It covers chats started or restarted after that.
+- **Agent build resource limits:** Keeps heavy agent builds from slowing down your desktop, with CPU, memory and swap limits and a queue for Rust builds. The memory and swap limits need systemd. Once it is on, choose Quiet, Balanced or Fast under **Settings > Harnesses**. It covers chats started or restarted after that.
 - **Workspace Zoom:** Keeps many split chats readable on one screen.
 - **2D Map Debugger & Round Table:** Draws maps of your code. It needs a separate map service that is not included.
 

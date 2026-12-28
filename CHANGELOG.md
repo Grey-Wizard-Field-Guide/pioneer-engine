@@ -4,6 +4,11 @@ This repository holds the installer, the `pioneer` menu and its commands. The Ed
 [pioneer-gateway](https://github.com/Grey-Wizard-Field-Guide/pioneer-gateway/blob/main/CHANGELOG.md) and the memory's in
 [pioneer-memory](https://github.com/Grey-Wizard-Field-Guide/pioneer-memory/blob/main/CHANGELOG.md).
 
+## 0.1.2
+
+This version updates the Editor, the Gateway Service and the memory. The
+`pioneer` menu and its commands work as they did in 0.1.1.
+
 ## 0.1.1
 
 ### Added

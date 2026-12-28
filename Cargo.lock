@@ -1199,7 +1199,7 @@ checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
 
 [[package]]
 name = "pioneer"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "hex",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "pioneer-standin"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde_json",
  "toml",
