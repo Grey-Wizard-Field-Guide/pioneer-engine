@@ -646,15 +646,17 @@ pub fn remove(home: &Home, part: Part, delete_data: bool) -> anyhow::Result<Repo
     Ok(report)
 }
 
-/// Removes what the Gateway Service keeps in `<data>/cache`: the agents' build files (`s`) and its build helpers
-/// (`shims`), which it makes again when it starts. Anything else there stays, and so does a `cache` that is a link.
+/// Removes what the Gateway Service keeps in `<data>/cache`: the agents' build files (`s`), each project's shared
+/// build cache (`p`) with its empty home and settings, and its build helpers (`shims`). It makes them again when it
+/// needs them. Anything else there stays, and so does a `cache` that is a link.
 fn remove_gateway_cache(cache: &std::path::Path) {
     if !std::fs::symlink_metadata(cache).is_ok_and(|m| m.is_dir()) {
         return;
     }
-    for f in ["s", "shims"] {
+    for f in ["s", "p", "empty-home", "shims"] {
         let _ = std::fs::remove_dir_all(cache.join(f));
     }
+    let _ = std::fs::remove_file(cache.join("empty-sccache.conf"));
     let _ = std::fs::remove_dir(cache);
 }
 
@@ -1137,9 +1139,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("cache");
         let make = |root: &std::path::Path| {
-            for f in ["s/1-aabbccdd", "shims"] {
+            for f in ["s/1-aabbccdd", "p/0a1b/d", "empty-home", "shims"] {
                 std::fs::create_dir_all(root.join(f)).unwrap();
             }
+            std::fs::write(root.join("empty-sccache.conf"), "").unwrap();
         };
         make(&cache);
         remove_gateway_cache(&cache);
@@ -1148,7 +1151,8 @@ mod tests {
         make(&cache);
         std::fs::write(cache.join("mine"), "x").unwrap();
         remove_gateway_cache(&cache);
-        assert!(cache.join("mine").exists() && !cache.join("s").exists() && !cache.join("shims").exists());
+        let left: Vec<_> = std::fs::read_dir(&cache).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, ["mine"]);
 
         let elsewhere = dir.path().join("elsewhere");
         make(&elsewhere);

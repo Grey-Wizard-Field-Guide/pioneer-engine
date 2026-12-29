@@ -13,7 +13,7 @@ set -eu
 
 # Filled in when a release is cut (tools/build-dev.sh): the downloads of this release, on pioneer-engine's GitHub release.
 RELEASE_LINK="__RELEASE_LINK__"
-RELEASE="0.1.2"
+RELEASE="0.1.3"
 # The product's public name, on this script's headline only; the command it installs stays `pioneer`.
 NAME="Pioneer Engine"
 

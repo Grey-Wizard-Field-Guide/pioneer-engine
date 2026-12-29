@@ -14,7 +14,7 @@ curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/la
 
 This downloads the `pioneer` setup menu, verifies the download, installs it to `~/.pioneer/bin/pioneer`, and opens the menu. Choose **Install** and follow the prompts (full guide at [pioneer-engine.com/manual](https://pioneer-engine.com/manual/)).
 
-> **Early release (`0.1.2`):** Pioneer Engine is very early software, and we expect plenty of things to be in flux and change as it grows. As we update it, we will do our best to provide migration paths forward for the memory you are building.
+> **Early release (`0.1.3`):** Pioneer Engine is very early software, and we expect plenty of things to be in flux and change as it grows. As we update it, we will do our best to provide migration paths forward for the memory you are building.
 >
 > **Requirements:** Linux on **Ubuntu 24.04, Debian 13, Fedora 40, or newer** for the Editor (Ubuntu 20.04, Debian 11, or newer for a memory-only machine). macOS and Windows are not supported.
 >
@@ -98,7 +98,7 @@ Down the road, we are exploring optional services to help people get up and runn
 - **Pinning a release or mirror (`PIONEER_VERSIONS`):** Every download is verified against its pinned SHA-256 in the release manifest (except Claude Code and Codex ACP adapters fetched at pinned versions via `npx`).
 
 ```sh
-curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest/download/install.sh | PIONEER_VERSIONS=https://<mirror>/0.1.2.toml sh
+curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest/download/install.sh | PIONEER_VERSIONS=https://<mirror>/0.1.3.toml sh
 ```
 
 - **Build from source:** Requires Rust via [rustup](https://rustup.rs), a C compiler, and `zstd` for tests (`cargo build --release --locked` and `cargo test --release --locked`). See [`examples/config.example`](examples/config.example), [`examples/secrets.example`](examples/secrets.example), and the [manual](https://pioneer-engine.com/manual/) for full configuration and troubleshooting.
@@ -107,7 +107,7 @@ curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/la
 
 ## Repositories
 
-Pioneer Engine `0.1.2` consists of four Apache-2.0 repositories:
+Pioneer Engine `0.1.3` consists of four Apache-2.0 repositories:
 
 | Repository | Role |
 | --- | --- |
@@ -118,4 +118,4 @@ Pioneer Engine `0.1.2` consists of four Apache-2.0 repositories:
 
 ## License
 
-Apache-2.0 ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE`](NOTICE), [`THIRD-PARTY.md`](THIRD-PARTY.md), and the `notices-0.1.2.tar.zst` archive in each release.
+Apache-2.0 ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE`](NOTICE), [`THIRD-PARTY.md`](THIRD-PARTY.md), and the `notices-0.1.3.tar.zst` archive in each release.

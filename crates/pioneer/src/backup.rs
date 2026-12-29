@@ -483,15 +483,7 @@ pub fn restore(home: &Home, snapshot: &str, progress: &mut dyn FnMut(&str)) -> a
         Ok(done) => {
             report.steps.push(Step::ok("Loaded and checked your memory", ""));
             report.steps.push(Step::ok("Changed over to it", "the Memory is running"));
-            let review = done["settings_review"]["dropped_keys"].as_array().is_some_and(|a| !a.is_empty());
-            if review {
-                report.notes.push(
-                    "The backup's model services and backup folder were not taken over. Choose them again in Settings; what \
-                     they were is in:"
-                        .into(),
-                );
-                report.notes.push(format!("  {}", m.state.join("restored-settings-review.json").display()));
-            }
+            report.notes.extend(left_out(&done, &m.state));
             report.notes.push("The memory you had before is still on this machine and still takes up space:".into());
             report.notes.push(format!("  storage      {} and {}", m.config.datalake.bucket, m.config.datalake.assets_bucket()));
             report.notes.push(format!("  local files  {}", old_state.display()));
@@ -533,6 +525,29 @@ fn start_memory(c: &Config, verb: &str) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// What a restore left out of the backup for safety, and where it wrote what that was. An older memory reports less.
+fn left_out(done: &Value, state: &Path) -> Vec<String> {
+    let any = |review: &str, list: &str| done[review][list].as_array().is_some_and(|a| !a.is_empty());
+    let mut notes: Vec<String> = Vec::new();
+    if any("settings_review", "dropped_keys") {
+        notes.push(
+            "The backup's model services and backup folder were not taken over. Choose them again in Settings; what \
+             they were is in:"
+                .into(),
+        );
+        notes.push(format!("  {}", state.join("restored-settings-review.json").display()));
+    }
+    if any("embedding_columns_review", "dropped_columns") {
+        notes.push(
+            "The backup's extra embedding columns were not connected. Search by meaning uses the Embedder you choose in \
+             Settings; what they were is in:"
+                .into(),
+        );
+        notes.push(format!("  {}", state.join("restored-embedding-columns-review.json").display()));
+    }
+    notes
 }
 
 fn load_and_change_over(
@@ -596,6 +611,21 @@ fn put_back(home: &Home, m: &Memory, new_state: &Path, old_state: &Path) -> anyh
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn a_restore_says_what_it_left_out_and_where_that_is() {
+        let state = Path::new("/s");
+        let said = |done: Value| left_out(&done, state).join("\n");
+        assert_eq!(said(serde_json::json!({})), "", "an older memory reports neither");
+        assert_eq!(
+            said(serde_json::json!({"settings_review": null, "embedding_columns_review": {"dropped_columns": []}})),
+            ""
+        );
+        let settings = said(serde_json::json!({"settings_review": {"dropped_keys": ["models.x"]}}));
+        assert!(settings.contains("/s/restored-settings-review.json") && !settings.contains("embedding"), "{settings}");
+        let columns = said(serde_json::json!({"embedding_columns_review": {"dropped_columns": ["embedder_1024"]}}));
+        assert!(columns.contains("/s/restored-embedding-columns-review.json") && !columns.contains("backup folder"));
+    }
 
     /// A Memory on this machine whose backup tool is a shell script.
     fn memory(script: &str) -> (tempfile::TempDir, Home) {

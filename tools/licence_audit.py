@@ -4,6 +4,8 @@
 For one part of Pioneer Engine it reads what ships, from the source being cut:
   --cargo DIR       a Cargo workspace: every crate linked into its programs (`cargo metadata --locked`, normal
                     dependencies for the release target; build tools and test-only crates are not shipped)
+  --external DIR    the same for another project's workspace that we build: its own crates are third-party too, and
+                    the notice names them as its makers' work, not ours (say what was built in --title)
   --python DIR      a Python environment's site-packages: every installed package's metadata
 and writes, into --out:
   THIRD-PARTY.md    every third-party part by name, version and the licence it declares
@@ -96,7 +98,7 @@ def copy_licence_files(src_dir, dest):
     return found
 
 
-def cargo_parts(ws, target):
+def cargo_parts(ws, target, external=False):
     args = ["cargo", "metadata", "--format-version", "1", "--locked"]
     if target:
         args += ["--filter-platform", target]
@@ -116,12 +118,12 @@ def cargo_parts(ws, target):
     out, ours = [], []
     for i in seen:
         p = pk[i]
-        if i in members:
+        if i in members and not external:
             ours.append((p["name"], p.get("license")))
             continue
         out.append({"name": p["name"], "version": p["version"], "licence": p.get("license") or "",
                     "source": p.get("repository") or "", "dir": Path(p["manifest_path"]).parent, "kind": "Rust crate"})
-    return out, ours
+    return out, ours, {Path(pk[i]["manifest_path"]).parent.resolve() for i in members}
 
 
 def python_parts(site):
@@ -152,11 +154,16 @@ def main():
     ap.add_argument("--part", required=True)
     ap.add_argument("--title", default="", help="the name its NOTICE and THIRD-PARTY.md give it (default: Pioneer Engine: PART)")
     ap.add_argument("--cargo", action="append", default=[])
+    ap.add_argument("--external", action="append", default=[])
     ap.add_argument("--target", default="")
     ap.add_argument("--python", action="append", default=[])
     ap.add_argument("--out", required=True)
     ap.add_argument("--overrides", default=str(HERE / "licence-overrides.toml"))
     a = ap.parse_args()
+    if a.external and (a.cargo or a.python):
+        ap.error("--external is a part of its own: its notice is not ours")
+    if a.external and not a.title:
+        ap.error("--external needs --title: the project, its version and where its source is")
 
     overrides = {}
     if Path(a.overrides).is_file():
@@ -167,10 +174,15 @@ def main():
         shutil.rmtree(out)
     (out / "licences").mkdir(parents=True)
 
-    parts, ours = [], []
-    for ws in a.cargo:
-        p, o = cargo_parts(ws, a.target)
-        parts += p; ours += o
+    parts, ours, members = [], [], set()
+    for ws in a.cargo:  # FOLDER, or FOLDER=TARGET when it is built for another target than --target
+        folder, _, target = ws.partition("=")
+        p, o, m = cargo_parts(folder, target or a.target)
+        parts += p; ours += [x for x in o if x not in ours]; members |= m
+    # One workspace here can use a crate of another: that crate is ours, not a third party's.
+    parts = [p for p in parts if p["dir"].resolve() not in members]
+    for ws in a.external:
+        parts += cargo_parts(ws, a.target, external=True)[0]
     for site in a.python:
         parts += python_parts(site)
     # One row per name and version.
@@ -216,8 +228,10 @@ def main():
     (out / "THIRD-PARTY.md").write_text("\n".join(rows) + "\n")
 
     # NOTICE
-    n = [title, "Copyright 2026 the Pioneer Engine authors.",
-         "Licensed under the Apache License, Version 2.0 (see LICENSE).", "",
+    whose = (["Built by Pioneer Engine from its makers' source, unchanged. The work and its copyright are theirs."]
+             if a.external else ["Copyright 2026 the Pioneer Engine authors.",
+                                 "Licensed under the Apache License, Version 2.0 (see LICENSE)."])
+    n = [title, *whose, "",
          "This part includes third-party software, listed with its licences in THIRD-PARTY.md.", ""]
     for p, f in notices:
         n += ["-" * 78, f"{p['name']} {p['version']} — its NOTICE file:", "", f.read_text(errors="replace").rstrip(), ""]

@@ -29,6 +29,8 @@ Each text is the project's own, from its repository:
 | github.com__nugine__simd | https://github.com/Nugine/simd (LICENSE) | 20 Dec 2026 |
 | github.com__zowens__crc32c | https://github.com/zowens/crc32c (LICENSE-APACHE, LICENSE-MIT) | 20 Dec 2026 |
 | github.com__dioxuslabs__manganis | https://github.com/DioxusLabs/dioxus (LICENSE-APACHE, LICENSE-MIT): manganis's own repository is gone, and manganis now lives in dioxus (packages/manganis) | 20 Dec 2026 |
+| github.com__hyperium__tonic | https://github.com/hyperium/tonic (LICENSE), at the commit tonic-prost 0.14.6 was published from | 28 Dec 2026 |
+| github.com__seaweedfs__seaweedfs | https://github.com/seaweedfs/seaweedfs (LICENSE), at 4.52 | 28 Dec 2026 |
 
 ## Projects that publish no licence text
 

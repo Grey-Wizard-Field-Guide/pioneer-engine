@@ -10,3 +10,27 @@ why = "its repository's LICENSE is MIT (https://github.com/openai/tiktoken/blob/
 name = "lance-namespace-reqwest-client"
 source = "https://github.com/lance-format/lance-namespace"
 why = "its metadata names no repository; the crate is generated in lance-format/lance-namespace (rust/lance-namespace-reqwest-client), whose LICENSE is Apache-2.0, checked 20 Dec 2026"
+
+[[override]]
+name = "seaweed-common"
+licence = "Apache-2.0"
+source = "https://github.com/seaweedfs/seaweedfs"
+why = "a crate of SeaweedFS's own repository, whose LICENSE is Apache-2.0 (https://github.com/seaweedfs/seaweedfs/blob/4.52/LICENSE), checked 28 Dec 2026"
+
+[[override]]
+name = "seaweed-worker-core"
+licence = "Apache-2.0"
+source = "https://github.com/seaweedfs/seaweedfs"
+why = "a crate of SeaweedFS's own repository, whose LICENSE is Apache-2.0 (https://github.com/seaweedfs/seaweedfs/blob/4.52/LICENSE), checked 28 Dec 2026"
+
+[[override]]
+name = "seaweed-worker-sort"
+licence = "Apache-2.0"
+source = "https://github.com/seaweedfs/seaweedfs"
+why = "a crate of SeaweedFS's own repository, whose LICENSE is Apache-2.0 (https://github.com/seaweedfs/seaweedfs/blob/4.52/LICENSE), checked 28 Dec 2026"
+
+[[override]]
+name = "weed-lance-worker"
+licence = "Apache-2.0"
+source = "https://github.com/seaweedfs/seaweedfs"
+why = "a crate of SeaweedFS's own repository, whose LICENSE is Apache-2.0 (https://github.com/seaweedfs/seaweedfs/blob/4.52/LICENSE), checked 28 Dec 2026"
