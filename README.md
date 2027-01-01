@@ -14,7 +14,20 @@ curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/la
 
 This downloads the `pioneer` setup menu, verifies the download, installs it to `~/.pioneer/bin/pioneer`, and opens the menu. Choose **Install** and follow the prompts (full guide at [pioneer-engine.com/manual](https://pioneer-engine.com/manual/)).
 
-> **Early release (`0.1.3`):** Pioneer Engine is very early software, and we expect plenty of things to be in flux and change as it grows. As we update it, we will do our best to provide migration paths forward for the memory you are building.
+## New in 0.1.4 for Linux
+
+This Linux release updates the Editor and Gateway. The installer now shows the
+download address when you use a custom version list and warns about plain HTTP.
+The Memory and Model Manager programs are unchanged.
+
+- Agents can list and send mail with built-in tools. The Gateway supplies the sender's name.
+- Agents can search and read saved memory through the Gateway. Privacy mode filters results returned through the Gateway. An agent that connects directly to the Memory store’s local port bypasses that filter.
+- Dictation into every text field is an optional prototype, off by default, under **Settings > Prototypes**. Dictation in the message box works as before. This release fixes transcription errors on older AVX2 processors.
+- You can steer Claude and Codex while they work. This release fixes problems with pending messages when a connection drops.
+- Sandboxed Rust builds can use the temporary folder required by the compiler cache.
+- The embedded Pioneer Hub no longer depends on SQLite.
+
+> **Early release (`0.1.4`):** Pioneer Engine is very early software, and we expect plenty of things to be in flux and change as it grows. As we update it, we will do our best to provide migration paths forward for the memory you are building.
 >
 > **Requirements:** Linux on **Ubuntu 24.04, Debian 13, Fedora 40, or newer** for the Editor (Ubuntu 20.04, Debian 11, or newer for a memory-only machine). macOS and Windows are not supported.
 >
@@ -54,7 +67,7 @@ You can also add custom agents as `.toml` files in `~/.pioneer/agents/` (see the
 
 - **Local only by default, no login:** Every service listens on `127.0.0.1` only. Anyone who can use this computer can open your Editor. Each service has an opt-in **Reachable from your other machines** switch (off by default); turning it on lets anyone on that network run agents as your user or read/change your memory. Use it only on a private network you trust (such as Tailscale), never on public Wi-Fi.
 - **Folder protection is opt-in:** Restrict each agent to its own project folder under **Settings > Permissions** (off by default).
-- **Mailboxes, secrets & local storage:** Agent-to-agent mailboxes have no access gate (keep `~/.pioneer/data/mailbox` private to your user). All local Pioneer services share `~/.pioneer/secrets`, internal local storage ports stay on `127.0.0.1` with no login of their own, and the Memory builder must run on the same machine as the Memory store.
+- **Mailboxes, secrets & local storage:** Agents use the Gateway to send mail. Keep the mailbox folder private to your user and give each chat its own mailbox to receive replies. All local Pioneer services share `~/.pioneer/secrets`, internal local storage ports stay on `127.0.0.1` with no login of their own, and the Memory builder must run on the same machine as the Memory store.
 
 ## Optional Local Models & Cost Control
 
@@ -98,7 +111,7 @@ Down the road, we are exploring optional services to help people get up and runn
 - **Pinning a release or mirror (`PIONEER_VERSIONS`):** Every download is verified against its pinned SHA-256 in the release manifest (except Claude Code and Codex ACP adapters fetched at pinned versions via `npx`).
 
 ```sh
-curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest/download/install.sh | PIONEER_VERSIONS=https://<mirror>/0.1.3.toml sh
+curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/latest/download/install.sh | PIONEER_VERSIONS=https://<mirror>/0.1.4.toml sh
 ```
 
 - **Build from source:** Requires Rust via [rustup](https://rustup.rs), a C compiler, and `zstd` for tests (`cargo build --release --locked` and `cargo test --release --locked`). See [`examples/config.example`](examples/config.example), [`examples/secrets.example`](examples/secrets.example), and the [manual](https://pioneer-engine.com/manual/) for full configuration and troubleshooting.
@@ -107,7 +120,7 @@ curl -fsSL https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/releases/la
 
 ## Repositories
 
-Pioneer Engine `0.1.3` consists of four Apache-2.0 repositories:
+Pioneer Engine `0.1.4` consists of four Apache-2.0 repositories:
 
 | Repository | Role |
 | --- | --- |
@@ -118,4 +131,4 @@ Pioneer Engine `0.1.3` consists of four Apache-2.0 repositories:
 
 ## License
 
-Apache-2.0 ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE`](NOTICE), [`THIRD-PARTY.md`](THIRD-PARTY.md), and the `notices-0.1.3.tar.zst` archive in each release.
+Apache-2.0 ([`LICENSE`](LICENSE)). Third-party notices: [`NOTICE`](NOTICE), [`THIRD-PARTY.md`](THIRD-PARTY.md), and the `notices-0.1.4.tar.zst` archive in each release.

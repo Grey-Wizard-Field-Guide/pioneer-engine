@@ -13,7 +13,7 @@ set -eu
 
 # Filled in when a release is cut (tools/build-dev.sh): the downloads of this release, on pioneer-engine's GitHub release.
 RELEASE_LINK="__RELEASE_LINK__"
-RELEASE="0.1.3"
+RELEASE="0.1.4"
 # The product's public name, on this script's headline only; the command it installs stays `pioneer`.
 NAME="Pioneer Engine"
 
@@ -22,8 +22,8 @@ fail() { printf 'Pioneer: %s\n' "$*" >&2; exit 1; }
 # One download. An https:// address stays on https through every redirect; http:// and file:// (test mirrors) as given.
 download() {
     case "$1" in
-        https://*) curl -fsSL --proto '=https' --proto-redir '=https' "$1" -o "$2" ;;
-        *) curl -fsSL "$1" -o "$2" ;;
+        [Hh][Tt][Tt][Pp][Ss]://*) curl -fsSL --proto '=https' --proto-redir '=https' "$1" -o "$2" ;;
+        *) curl -fsSL --proto '=http,https,file' --proto-redir '=http,https' "$1" -o "$2" ;;
     esac
 }
 
@@ -35,6 +35,17 @@ main() {
             __*) fail "this copy of install.sh names no release; set PIONEER_VERSIONS to a version list" ;;
         esac
         LIST="$RELEASE_LINK/$RELEASE.toml"
+    else
+        # Always said, before anything is fetched, whole and on the error stream: no setting turns it off.
+        # Plain characters only: others can hide or reorder what the screen shows.
+        [ "$(printf '%s' "$LIST" | LC_ALL=C tr -d ' -~' | wc -c)" -eq 0 ] ||
+            fail "the address in PIONEER_VERSIONS holds a character that is not plain ASCII. Nothing was installed."
+        printf 'WARNING: installing from the address in PIONEER_VERSIONS, not from the published release:\n  %s\n' "$LIST" >&2
+        case "$LIST" in
+            [Hh][Tt][Tt][Pp]://*) printf 'WARNING: http:// is not protected. Anyone between this machine and that address can change what is installed.\n' >&2 ;;
+            [Hh][Tt][Tt][Pp][Ss]://* | [Ff][Ii][Ll][Ee]://*) ;;
+            *) fail "the address in PIONEER_VERSIONS must start with https://, http:// or file://. Nothing was installed." ;;
+        esac
     fi
 
     # This machine.

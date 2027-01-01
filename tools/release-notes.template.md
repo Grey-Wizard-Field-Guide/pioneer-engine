@@ -1,6 +1,6 @@
 # Pioneer Engine {version}
 
-Run your AI coding agents side by side in one browser workspace, let them hand work to each other, and keep persistent local memory on your own Linux machine. This release adds copying pictures from any chat, a health light that covers your memory, and a new logo.
+Pioneer Engine for Linux x86_64 now lets agents exchange mail and look up saved memory through the Gateway.
 
 [Website](https://pioneer-engine.com) · [Manual](https://pioneer-engine.com/manual/) · [Getting started](https://pioneer-engine.com/manual/getting-started.html)
 
@@ -20,18 +20,15 @@ If you are updating from 0.1.0, **open `pioneer` once more afterwards.** This se
 
 ## New in {version}
 
-- **Copy pictures:** Right-click a picture in a chat or a formatted Markdown page and choose **Copy image**, or use **Copy** in the Code pane and the picture viewer. Then paste it into any other app.
-- **A health light you can trust:** The light in the top bar now covers your memory as well as the Gateway. It turns amber for a warning and red for an error. Click it to see what is wrong. In 0.1.1 it could stay green when the memory had a problem.
-- **Security fix for folder protection:** If you turned on folder protection under **Settings > Permissions**, please update. It is off unless you turned it on.
-- **New logo:** Pioneer Engine has a new mark in the Editor and the manual.
+- Agents can list and send mail with built-in tools. The Gateway supplies the sender's name.
+- Agents can search and read saved memory through the Gateway. Privacy mode filters results returned through the Gateway. An agent that connects directly to the Memory store’s local port bypasses that filter.
+- Dictation into every text field is an optional prototype, off by default, under **Settings > Prototypes**. Dictation in the message box works as before. This release fixes transcription errors on older AVX2 processors.
+- You can steer Claude and Codex while they work. This release fixes problems with pending messages when a connection drops.
+- Sandboxed Rust builds can use the temporary folder required by the compiler cache.
+- The embedded Pioneer Hub no longer depends on SQLite.
+- The installer displays custom download addresses and warns about plain HTTP.
 
-Three prototypes are off until you turn them on under **Settings > Prototypes**. Expect rough edges.
-
-- **Agent build resource limits:** Keeps heavy agent builds from slowing down your desktop, with CPU, memory and swap limits and a queue for Rust builds. The memory and swap limits need systemd. Once it is on, choose Quiet, Balanced or Fast under **Settings > Harnesses**. It covers chats started or restarted after that.
-- **Workspace Zoom:** Keeps many split chats readable on one screen.
-- **2D Map Debugger & Round Table:** Draws maps of your code. It needs a separate map service that is not included.
-
-Every change, part by part: [installer and commands](https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/blob/v{version}/CHANGELOG.md), [Editor](https://github.com/Grey-Wizard-Field-Guide/pioneer-gateway/blob/v{version}/CHANGELOG.md) and [memory](https://github.com/Grey-Wizard-Field-Guide/pioneer-memory/blob/v{version}/CHANGELOG.md).
+The Memory and Model Manager programs are unchanged. Read the [installer changelog](https://github.com/Grey-Wizard-Field-Guide/pioneer-engine/blob/v{version}/CHANGELOG.md) and [Gateway changelog](https://github.com/Grey-Wizard-Field-Guide/pioneer-gateway/blob/v{version}/CHANGELOG.md).
 
 ## What's Included
 
@@ -58,7 +55,8 @@ ssh -L 8799:127.0.0.1:8700 <host>
 - **Folder protection is opt-in:** You can restrict each agent to its own project folder under **Settings > Permissions** (off by default). It guards against stray file access. It is not a wall against a hostile agent: a program running on this computer, an agent included, can reach the Editor, change its settings and approve requests.
 - **Passwords on approval cards:** On Ubuntu and Debian, a `sudo` command approved with a password on the card fails, even when the password is right. On Fedora and Arch it works for a single `sudo` command only; in a command with several steps, the steps before `sudo` run, then the `sudo` step fails. Run those commands in your own terminal instead.
 - **No AI models are bundled (schedule & cost limits):** Your coding agents use your own accounts, and local memory models never download until you accept. Chats are saved immediately with no model needed; new chats are processed hourly for summaries and search. Nightly cleanup catches up on up to 3 older chats by default (capped at 500 model calls per job) so paid APIs do not run away, though separate indexing can embed more chats and clicking **Run memory now** is not limited to 3.
-- **Other {version} limits:** Agent-to-agent mailboxes have no access gate (keep `~/.pioneer/data/mailbox` private to your user), all local services share `~/.pioneer/secrets`, internal local storage ports stay on `127.0.0.1` without their own login, and the Memory builder must run on the same machine as the Memory store.
+- **Switching the search model:** If the new embedding model refuses a text, the other texts are still converted, but the switch stays unfinished and System Health does not show it.
+- **Other {version} limits:** All local services share `~/.pioneer/secrets`, internal local storage ports stay on `127.0.0.1` without their own login, and the Memory builder must run on the same machine as the Memory store.
 
 <details>
 <summary><strong>Technical details, required system libraries, and checksums</strong></summary>
